@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>HealthLens — Patient Blood Analysis</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+/* ── Reset & Variables ─────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:         #0b0f1a;
+  --surface:    #111827;
+  --surface2:   #1a2236;
+  --border:     #1f2d45;
+  --accent:     #00d4aa;
+  --accent2:    #0099cc;
+  --danger:     #f44;
+  --warn:       #f90;
+  --text:       #e8edf5;
+  --muted:      #6b7a99;
+  --radius:     12px;
+  --font-body:  'DM Sans', sans-serif;
+  --font-serif: 'DM Serif Display', serif;
+  --font-mono:  'JetBrains Mono', monospace;
+  --glow:       0 0 24px rgba(0,212,170,.18);
+  --transition: .22s cubic-bezier(.4,0,.2,1);
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: var(--font-body);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+/* ── Background grid ───────────────────────────────────────────────── */
+body::before {
+  content: '';
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background-image:
+    linear-gradient(rgba(0,212,170,.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,170,.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* ── Layout ────────────────────────────────────────────────────────── */
+.app { position: relative; z-index: 1; display: grid; grid-template-rows: auto 1fr; min-height: 100vh; }
+
+/* ── Header ────────────────────────────────────────────────────────── */
+header {
+  padding: 20px 36px;
+  display: flex; align-items: center; justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(12px);
+  background: rgba(11,15,26,.85);
+  position: sticky; top: 0; z-index: 100;
+}
+
+.logo {
+  display: flex; align-items: center; gap: 10px;
+}
+
+.logo-icon {
+  width: 36px; height: 36px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px;
+  box-shadow: var(--glow);
+}
+
+.logo h1 {
+  font-family: var(--font-serif);
+  font-size: 1.5rem;
+  letter-spacing: -.02em;
+}
+
+.logo h1 span { color: var(--accent); }
+
+.header-actions { display: flex; gap: 12px; align-items: center; }
+
+/* ── Main ──────────────────────────────────────────────────────────── */
+main { padding: 36px; max-width: 1400px; margin: 0 auto; width: 100%; }
+
+/* ── Stats bar ─────────────────────────────────────────────────────── */
+.stats-bar {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 16px; margin-bottom: 36px;
+}
+
+.stat-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  position: relative; overflow: hidden;
+  transition: border-color var(--transition);
+}
+.stat-card:hover { border-color: var(--accent); }
+.stat-card::after {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  opacity: 0;
+  transition: opacity var(--transition);
+}
+.stat-card:hover::after { opacity: 1; }
+.stat-label { font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; margin-bottom: 6px; }
+.stat-value { font-size: 2rem; font-weight: 600; font-family: var(--font-mono); color: var(--accent); }
+.stat-sub { font-size: .75rem; color: var(--muted); }
+
+/* ── Toolbar ───────────────────────────────────────────────────────── */
+.toolbar {
+  display: flex; gap: 12px; align-items: center;
+  margin-bottom: 24px; flex-wrap: wrap;
+}
+
+.search-box {
+  flex: 1; min-width: 220px;
+  display: flex; align-items: center; gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0 14px;
+  transition: border-color var(--transition);
+}
+.search-box:focus-within { border-color: var(--accent); }
+.search-box input {
+  background: none; border: none; outline: none;
+  color: var(--text); font-family: var(--font-body); font-size: .9rem;
+  flex: 1; padding: 11px 0;
+}
+.search-box .icon { color: var(--muted); font-size: 16px; }
+
+/* ── Buttons ───────────────────────────────────────────────────────── */
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 10px 20px;
+  border: none; border-radius: 8px;
+  font-family: var(--font-body); font-size: .875rem; font-weight: 500;
+  cursor: pointer; transition: all var(--transition);
+  white-space: nowrap;
+}
+.btn-primary {
+  background: var(--accent); color: #0b0f1a;
+}
+.btn-primary:hover { background: #00efc0; transform: translateY(-1px); box-shadow: 0 4px 16px rgba(0,212,170,.35); }
+
+.btn-ghost {
+  background: transparent; color: var(--text);
+  border: 1px solid var(--border);
+}
+.btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+
+.btn-danger {
+  background: transparent; color: var(--danger);
+  border: 1px solid transparent;
+}
+.btn-danger:hover { background: rgba(255,68,68,.1); border-color: var(--danger); }
+
+.btn-sm { padding: 6px 12px; font-size: .8rem; }
+.btn-icon { padding: 8px; border-radius: 8px; }
+
+/* ── Table ─────────────────────────────────────────────────────────── */
+.table-wrap {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.table-head {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.table-head h2 { font-family: var(--font-serif); font-size: 1.1rem; }
+.table-head .count {
+  font-family: var(--font-mono); font-size: .8rem;
+  color: var(--muted); background: var(--surface2);
+  padding: 3px 10px; border-radius: 20px;
+}
+
+table { width: 100%; border-collapse: collapse; }
+
+thead th {
+  padding: 12px 16px;
+  text-align: left;
+  font-size: .72rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface2);
+  white-space: nowrap;
+}
+
+tbody tr {
+  border-bottom: 1px solid var(--border);
+  transition: background var(--transition);
+  cursor: pointer;
+}
+tbody tr:last-child { border-bottom: none; }
+tbody tr:hover { background: var(--surface2); }
+
+tbody td {
+  padding: 14px 16px;
+  font-size: .875rem;
+  vertical-align: middle;
+  max-width: 240px;
+}
+
+.cell-name { font-weight: 500; }
+.cell-email { color: var(--muted); font-size: .82rem; }
+.cell-mono { font-family: var(--font-mono); font-size: .82rem; }
+
+.badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: .72rem;
+  font-weight: 500;
+  font-family: var(--font-mono);
+}
+.badge-ok { background: rgba(0,212,170,.12); color: var(--accent); border: 1px solid rgba(0,212,170,.2); }
+.badge-warn { background: rgba(255,153,0,.12); color: var(--warn); border: 1px solid rgba(255,153,0,.2); }
+.badge-danger { background: rgba(255,68,68,.12); color: var(--danger); border: 1px solid rgba(255,68,68,.2); }
+
+.remarks-cell {
+  font-size: .78rem;
+  color: var(--muted);
+  max-width: 280px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.actions-cell { display: flex; gap: 4px; }
+
+/* ── Empty state ───────────────────────────────────────────────────── */
+.empty-state {
+  padding: 64px 20px;
+  text-align: center;
+  color: var(--muted);
+}
+.empty-state .empty-icon { font-size: 3rem; margin-bottom: 16px; opacity: .4; }
+.empty-state h3 { font-family: var(--font-serif); font-size: 1.25rem; color: var(--text); margin-bottom: 8px; }
+
+/* ── Modal ─────────────────────────────────────────────────────────── */
+.modal-overlay {
+  position: fixed; inset: 0; z-index: 200;
+  background: rgba(11,15,26,.85);
+  backdrop-filter: blur(8px);
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+  opacity: 0; pointer-events: none;
+  transition: opacity var(--transition);
+}
+.modal-overlay.active { opacity: 1; pointer-events: all; }
+
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  width: 100%; max-width: 580px;
+  max-height: 90vh;
+  overflow-y: auto;
+  transform: translateY(20px) scale(.97);
+  transition: transform var(--transition);
+  box-shadow: 0 32px 80px rgba(0,0,0,.6);
+}
+.modal-overlay.active .modal { transform: none; }
+
+.modal-header {
+  padding: 24px 28px 0;
+  display: flex; align-items: flex-start; justify-content: space-between;
+  position: sticky; top: 0;
+  background: var(--surface);
+  padding-top: 24px; padding-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+.modal-header h2 { font-family: var(--font-serif); font-size: 1.4rem; }
+.modal-header p { color: var(--muted); font-size: .85rem; margin-top: 4px; }
+
+.modal-close {
+  background: none; border: none;
+  color: var(--muted); font-size: 22px;
+  cursor: pointer; line-height: 1;
+  padding: 4px; border-radius: 6px;
+  transition: color var(--transition);
+  flex-shrink: 0;
+}
+.modal-close:hover { color: var(--text); }
+
+.modal-body { padding: 24px 28px; }
+.modal-footer {
+  padding: 16px 28px 24px;
+  display: flex; gap: 10px; justify-content: flex-end;
+  border-top: 1px solid var(--border);
+}
+
+/* ── Form ──────────────────────────────────────────────────────────── */
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.form-full { grid-column: 1 / -1; }
+
+.form-group { display: flex; flex-direction: column; gap: 6px; }
+.form-label {
+  font-size: .78rem; font-weight: 500;
+  text-transform: uppercase; letter-spacing: .08em;
+  color: var(--muted);
+}
+.form-required { color: var(--accent); }
+
+.form-input {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 11px 14px;
+  color: var(--text);
+  font-family: var(--font-body); font-size: .9rem;
+  outline: none;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+.form-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(0,212,170,.12);
+}
+.form-input.error { border-color: var(--danger); }
+.form-input::placeholder { color: var(--muted); }
+
+.form-hint { font-size: .75rem; color: var(--muted); }
+.form-error { font-size: .75rem; color: var(--danger); display: none; }
+.form-group.has-error .form-error { display: block; }
+.form-group.has-error .form-input { border-color: var(--danger); }
+
+.blood-panel {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  grid-column: 1 / -1;
+}
+.blood-panel-title {
+  font-size: .75rem; font-weight: 600;
+  text-transform: uppercase; letter-spacing: .1em;
+  color: var(--accent); margin-bottom: 14px;
+  display: flex; align-items: center; gap: 6px;
+}
+.blood-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+
+.ai-indicator {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 14px;
+  background: rgba(0,212,170,.06);
+  border: 1px solid rgba(0,212,170,.15);
+  border-radius: 8px;
+  font-size: .82rem; color: var(--muted);
+  grid-column: 1 / -1; margin-top: 4px;
+}
+.ai-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--accent);
+  flex-shrink: 0;
+  animation: pulse 2s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: .5; transform: scale(.8); }
+}
+
+/* ── Detail modal ──────────────────────────────────────────────────── */
+.detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+.detail-item .detail-label { font-size: .72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; margin-bottom: 4px; }
+.detail-item .detail-value { font-size: .9rem; }
+.detail-item.full { grid-column: 1 / -1; }
+
+.metric-row {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+  margin-bottom: 20px;
+}
+.metric-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  text-align: center;
+}
+.metric-card .m-label { font-size: .7rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 6px; }
+.metric-card .m-value { font-family: var(--font-mono); font-size: 1.3rem; font-weight: 500; }
+.metric-card .m-unit { font-size: .7rem; color: var(--muted); }
+
+.remarks-box {
+  background: rgba(0,212,170,.05);
+  border: 1px solid rgba(0,212,170,.15);
+  border-radius: 10px;
+  padding: 16px;
+}
+.remarks-box .r-label {
+  font-size: .72rem; color: var(--accent); text-transform: uppercase;
+  letter-spacing: .1em; margin-bottom: 8px;
+  display: flex; align-items: center; gap: 6px;
+}
+.remarks-box .r-text { font-size: .875rem; line-height: 1.65; color: var(--text); }
+
+/* ── Delete confirm ────────────────────────────────────────────────── */
+.delete-confirm { text-align: center; padding: 8px 0; }
+.delete-confirm .del-icon { font-size: 3rem; margin-bottom: 12px; }
+.delete-confirm h3 { font-family: var(--font-serif); font-size: 1.3rem; margin-bottom: 8px; }
+.delete-confirm p { color: var(--muted); font-size: .875rem; }
+
+/* ── Toast ─────────────────────────────────────────────────────────── */
+.toast-container { position: fixed; bottom: 24px; right: 24px; z-index: 300; display: flex; flex-direction: column; gap: 8px; }
+.toast {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 16px;
+  display: flex; align-items: center; gap: 10px;
+  font-size: .875rem;
+  min-width: 280px;
+  box-shadow: 0 8px 32px rgba(0,0,0,.4);
+  transform: translateX(120%);
+  transition: transform .3s cubic-bezier(.34,1.56,.64,1);
+}
+.toast.show { transform: none; }
+.toast.success { border-left: 3px solid var(--accent); }
+.toast.error   { border-left: 3px solid var(--danger); }
+.toast.info    { border-left: 3px solid var(--accent2); }
+.toast-icon { font-size: 18px; }
+
+/* ── Loading spinner ───────────────────────────────────────────────── */
+.spinner {
+  width: 18px; height: 18px;
+  border: 2px solid rgba(0,212,170,.3);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin .6s linear infinite;
+  flex-shrink: 0;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.loading-row td {
+  padding: 40px;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* ── Scrollbar ─────────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+/* ── Responsive ────────────────────────────────────────────────────── */
+@media (max-width: 768px) {
+  header { padding: 14px 20px; }
+  main { padding: 20px; }
+  .form-grid, .blood-grid, .metric-row { grid-template-columns: 1fr; }
+  .detail-grid { grid-template-columns: 1fr; }
+  table thead { display: none; }
+  table tbody tr { display: block; padding: 14px 0; }
+  table tbody td { display: block; padding: 4px 16px; }
+  table tbody td::before {
+    content: attr(data-label) ': ';
+    font-size: .7rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .08em;
+  }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ── Header ──────────────────────────────────────────────────────── -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">🩺</div>
+      <h1>Health<span>Lens</span></h1>
+    </div>
+    <div class="header-actions">
+      <button class="btn btn-primary" onclick="openAddModal()">
+        <span>＋</span> Add Patient
+      </button>
+    </div>
+  </header>
+
+  <!-- ── Main ────────────────────────────────────────────────────────── -->
+  <main>
+    <!-- Stats -->
+    <div class="stats-bar" id="statsBar">
+      <div class="stat-card">
+        <div class="stat-label">Total Patients</div>
+        <div class="stat-value" id="statTotal">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">High Glucose</div>
+        <div class="stat-value" id="statGlucose" style="color:var(--warn)">0</div>
+        <div class="stat-sub">&gt;125 mg/dL</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">High Cholesterol</div>
+        <div class="stat-value" id="statChol" style="color:var(--danger)">0</div>
+        <div class="stat-sub">≥240 mg/dL</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Low Haemoglobin</div>
+        <div class="stat-value" id="statHb" style="color:var(--accent2)">0</div>
+        <div class="stat-sub">&lt;12 g/dL</div>
+      </div>
+    </div>
+
+    <!-- Toolbar -->
+    <div class="toolbar">
+      <div class="search-box">
+        <span class="icon">🔍</span>
+        <input type="text" id="searchInput" placeholder="Search by name or email…" oninput="handleSearch(this.value)"/>
+      </div>
+      <button class="btn btn-ghost" onclick="loadPatients()">↺ Refresh</button>
+    </div>
+
+    <!-- Table -->
+    <div class="table-wrap">
+      <div class="table-head">
+        <h2>Patient Records</h2>
+        <span class="count" id="tableCount">0 records</span>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>Patient</th>
+              <th>Date of Birth</th>
+              <th>Glucose</th>
+              <th>Haemoglobin</th>
+              <th>Cholesterol</th>
+              <th>AI Remarks</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody">
+            <tr class="loading-row"><td colspan="7">
+              <div style="display:flex;align-items:center;justify-content:center;gap:12px">
+                <div class="spinner"></div> Loading patients…
+              </div>
+            </td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <!-- Toast container -->
+  <div class="toast-container" id="toastContainer"></div>
+</div>
+
+<!-- ══ ADD / EDIT MODAL ══════════════════════════════════════════════ -->
+<div class="modal-overlay" id="formModal" onclick="closeModalOnOverlay(event,'formModal')">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <h2 id="formTitle">Add New Patient</h2>
+        <p id="formSubtitle">Fill in the patient's details and blood test results</p>
+      </div>
+      <button class="modal-close" onclick="closeModal('formModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Full Name <span class="form-required">*</span></label>
+          <input class="form-input" id="f_name" type="text" placeholder="e.g. Jane Doe" autocomplete="off"/>
+          <span class="form-error" id="e_name">Please enter a valid name</span>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Date of Birth <span class="form-required">*</span></label>
+          <input class="form-input" id="f_dob" type="date"/>
+          <span class="form-error" id="e_dob">Invalid or future date</span>
+        </div>
+        <div class="form-group form-full">
+          <label class="form-label">Email Address <span class="form-required">*</span></label>
+          <input class="form-input" id="f_email" type="email" placeholder="patient@example.com" autocomplete="off"/>
+          <span class="form-error" id="e_email">Enter a valid email address</span>
+        </div>
+
+        <div class="blood-panel form-full">
+          <div class="blood-panel-title">🧪 Blood Test Results</div>
+          <div class="blood-grid">
+            <div class="form-group">
+              <label class="form-label">Glucose <span class="form-required">*</span></label>
+              <input class="form-input" id="f_glucose" type="number" step="0.1" min="0" placeholder="mg/dL"/>
+              <span class="form-hint">Normal: 70–99 mg/dL</span>
+              <span class="form-error" id="e_glucose">Must be a positive number</span>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Haemoglobin <span class="form-required">*</span></label>
+              <input class="form-input" id="f_haemoglobin" type="number" step="0.1" min="0" placeholder="g/dL"/>
+              <span class="form-hint">Normal: 12–17.5 g/dL</span>
+              <span class="form-error" id="e_haemoglobin">Must be a positive number</span>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Cholesterol <span class="form-required">*</span></label>
+              <input class="form-input" id="f_cholesterol" type="number" step="0.1" min="0" placeholder="mg/dL"/>
+              <span class="form-hint">Desirable: &lt;200 mg/dL</span>
+              <span class="form-error" id="e_cholesterol">Must be a positive number</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="ai-indicator form-full">
+          <div class="ai-dot"></div>
+          AI health risk assessment will be generated automatically from your blood test values
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('formModal')">Cancel</button>
+      <button class="btn btn-primary" id="submitBtn" onclick="submitForm()">
+        <span id="submitBtnText">Add Patient</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ DETAIL MODAL ═══════════════════════════════════════════════════ -->
+<div class="modal-overlay" id="detailModal" onclick="closeModalOnOverlay(event,'detailModal')">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <h2 id="detailName">—</h2>
+        <p id="detailEmail" style="color:var(--muted)">—</p>
+      </div>
+      <button class="modal-close" onclick="closeModal('detailModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="detail-grid" id="detailGrid"></div>
+      <div class="metric-row" id="detailMetrics"></div>
+      <div class="remarks-box">
+        <div class="r-label">🤖 AI Health Assessment</div>
+        <div class="r-text" id="detailRemarks">—</div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('detailModal')">Close</button>
+      <button class="btn btn-ghost" id="detailEditBtn">✏ Edit</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ DELETE MODAL ═══════════════════════════════════════════════════ -->
+<div class="modal-overlay" id="deleteModal" onclick="closeModalOnOverlay(event,'deleteModal')">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-header">
+      <div><h2>Delete Patient</h2></div>
+      <button class="modal-close" onclick="closeModal('deleteModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="delete-confirm">
+        <div class="del-icon">🗑</div>
+        <h3>Are you sure?</h3>
+        <p>This will permanently delete <strong id="deletePatientName">this patient</strong>'s record. This action cannot be undone.</p>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('deleteModal')">Cancel</button>
+      <button class="btn btn-danger" id="confirmDeleteBtn">Delete Patient</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────
+let patients = [];
+let editingId = null;
+let deletingId = null;
+let searchTimer = null;
+
+// ── API helpers ────────────────────────────────────────────────────────
+const BASE = '';
+
+async function api(method, path, body) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body) opts.body = JSON.stringify(body);
+  const r = await fetch(BASE + path, opts);
+  if (r.status === 204) return null;
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.detail || 'Request failed');
+  return data;
+}
+
+// ── Load patients ──────────────────────────────────────────────────────
+async function loadPatients(search = '') {
+  const tbody = document.getElementById('tableBody');
+  tbody.innerHTML = `<tr class="loading-row"><td colspan="7">
+    <div style="display:flex;align-items:center;justify-content:center;gap:12px">
+      <div class="spinner"></div> Loading…
+    </div>
+  </td></tr>`;
+  try {
+    const url = search ? `/api/patients?search=${encodeURIComponent(search)}` : '/api/patients';
+    patients = await api('GET', url);
+    renderTable();
+    renderStats();
+  } catch(e) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--danger);padding:32px">⚠ Failed to load patients: ${e.message}</td></tr>`;
+  }
+}
+
+// ── Render table ───────────────────────────────────────────────────────
+function renderTable() {
+  const tbody = document.getElementById('tableBody');
+  const count = document.getElementById('tableCount');
+  count.textContent = `${patients.length} record${patients.length !== 1 ? 's' : ''}`;
+
+  if (!patients.length) {
+    tbody.innerHTML = `<tr><td colspan="7">
+      <div class="empty-state">
+        <div class="empty-icon">🩺</div>
+        <h3>No patients found</h3>
+        <p>Click "Add Patient" to get started, or try a different search term.</p>
+      </div>
+    </td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = patients.map(p => {
+    const glucoseBadge = p.glucose > 125 ? 'badge-danger' : p.glucose > 99 ? 'badge-warn' : 'badge-ok';
+    const hbBadge      = p.haemoglobin < 12 ? 'badge-danger' : 'badge-ok';
+    const cholBadge    = p.cholesterol >= 240 ? 'badge-danger' : p.cholesterol >= 200 ? 'badge-warn' : 'badge-ok';
+    const age = calcAge(p.dob);
+
+    return `<tr onclick="viewPatient(${p.id})">
+      <td data-label="Patient">
+        <div class="cell-name">${esc(p.full_name)}</div>
+        <div class="cell-email">${esc(p.email)}</div>
+      </td>
+      <td data-label="DOB">${esc(p.dob)} <span style="color:var(--muted);font-size:.75rem">(${age}y)</span></td>
+      <td data-label="Glucose"><span class="badge ${glucoseBadge} cell-mono">${p.glucose}</span></td>
+      <td data-label="Haemoglobin"><span class="badge ${hbBadge} cell-mono">${p.haemoglobin}</span></td>
+      <td data-label="Cholesterol"><span class="badge ${cholBadge} cell-mono">${p.cholesterol}</span></td>
+      <td data-label="Remarks"><div class="remarks-cell">${esc(p.remarks || '—')}</div></td>
+      <td data-label="Actions">
+        <div class="actions-cell" onclick="event.stopPropagation()">
+          <button class="btn btn-ghost btn-sm btn-icon" title="Edit" onclick="openEditModal(${p.id})">✏</button>
+          <button class="btn btn-danger btn-sm btn-icon" title="Delete" onclick="openDeleteModal(${p.id})">🗑</button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+// ── Stats ──────────────────────────────────────────────────────────────
+function renderStats() {
+  document.getElementById('statTotal').textContent = patients.length;
+  document.getElementById('statGlucose').textContent = patients.filter(p => p.glucose > 125).length;
+  document.getElementById('statChol').textContent = patients.filter(p => p.cholesterol >= 240).length;
+  document.getElementById('statHb').textContent = patients.filter(p => p.haemoglobin < 12).length;
+}
+
+// ── Search ─────────────────────────────────────────────────────────────
+function handleSearch(val) {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => loadPatients(val), 300);
+}
+
+// ── ADD modal ──────────────────────────────────────────────────────────
+function openAddModal() {
+  editingId = null;
+  clearForm();
+  document.getElementById('formTitle').textContent = 'Add New Patient';
+  document.getElementById('formSubtitle').textContent = "Fill in the patient's details and blood test results";
+  document.getElementById('submitBtnText').textContent = 'Add Patient';
+  openModal('formModal');
+}
+
+// ── EDIT modal ─────────────────────────────────────────────────────────
+function openEditModal(id) {
+  const p = patients.find(x => x.id === id);
+  if (!p) return;
+  editingId = id;
+  clearForm();
+  document.getElementById('formTitle').textContent = 'Edit Patient';
+  document.getElementById('formSubtitle').textContent = 'Update the patient\'s information';
+  document.getElementById('submitBtnText').textContent = 'Save Changes';
+  document.getElementById('f_name').value = p.full_name;
+  document.getElementById('f_dob').value = p.dob;
+  document.getElementById('f_email').value = p.email;
+  document.getElementById('f_glucose').value = p.glucose;
+  document.getElementById('f_haemoglobin').value = p.haemoglobin;
+  document.getElementById('f_cholesterol').value = p.cholesterol;
+  openModal('formModal');
+}
+
+// ── DETAIL modal ───────────────────────────────────────────────────────
+function viewPatient(id) {
+  const p = patients.find(x => x.id === id);
+  if (!p) return;
+  document.getElementById('detailName').textContent = p.full_name;
+  document.getElementById('detailEmail').textContent = p.email;
+
+  const age = calcAge(p.dob);
+  document.getElementById('detailGrid').innerHTML = `
+    <div class="detail-item">
+      <div class="detail-label">Date of Birth</div>
+      <div class="detail-value">${p.dob} (Age ${age})</div>
+    </div>
+    <div class="detail-item">
+      <div class="detail-label">Record Created</div>
+      <div class="detail-value">${p.created_at ? p.created_at.split('T')[0] : '—'}</div>
+    </div>`;
+
+  const glucoseColor = p.glucose > 125 ? 'var(--danger)' : p.glucose > 99 ? 'var(--warn)' : 'var(--accent)';
+  const hbColor      = p.haemoglobin < 12 ? 'var(--accent2)' : 'var(--accent)';
+  const cholColor    = p.cholesterol >= 240 ? 'var(--danger)' : p.cholesterol >= 200 ? 'var(--warn)' : 'var(--accent)';
+
+  document.getElementById('detailMetrics').innerHTML = `
+    <div class="metric-card">
+      <div class="m-label">Glucose</div>
+      <div class="m-value" style="color:${glucoseColor}">${p.glucose}</div>
+      <div class="m-unit">mg/dL</div>
+    </div>
+    <div class="metric-card">
+      <div class="m-label">Haemoglobin</div>
+      <div class="m-value" style="color:${hbColor}">${p.haemoglobin}</div>
+      <div class="m-unit">g/dL</div>
+    </div>
+    <div class="metric-card">
+      <div class="m-label">Cholesterol</div>
+      <div class="m-value" style="color:${cholColor}">${p.cholesterol}</div>
+      <div class="m-unit">mg/dL</div>
+    </div>`;
+
+  document.getElementById('detailRemarks').textContent = p.remarks || 'No assessment available.';
+  document.getElementById('detailEditBtn').onclick = () => { closeModal('detailModal'); openEditModal(id); };
+  openModal('detailModal');
+}
+
+// ── DELETE modal ───────────────────────────────────────────────────────
+function openDeleteModal(id) {
+  const p = patients.find(x => x.id === id);
+  if (!p) return;
+  deletingId = id;
+  document.getElementById('deletePatientName').textContent = p.full_name;
+  document.getElementById('confirmDeleteBtn').onclick = confirmDelete;
+  openModal('deleteModal');
+}
+
+async function confirmDelete() {
+  try {
+    await api('DELETE', `/api/patients/${deletingId}`);
+    closeModal('deleteModal');
+    showToast('Patient deleted successfully', 'success');
+    await loadPatients(document.getElementById('searchInput').value);
+  } catch(e) {
+    showToast(e.message, 'error');
+  }
+}
+
+// ── Form submit ────────────────────────────────────────────────────────
+async function submitForm() {
+  if (!validateForm()) return;
+
+  const btn = document.getElementById('submitBtn');
+  const btnText = document.getElementById('submitBtnText');
+  btn.disabled = true;
+  btnText.innerHTML = '<div class="spinner" style="width:16px;height:16px"></div> Processing…';
+
+  const payload = {
+    full_name:   document.getElementById('f_name').value.trim(),
+    dob:         document.getElementById('f_dob').value,
+    email:       document.getElementById('f_email').value.trim(),
+    glucose:     parseFloat(document.getElementById('f_glucose').value),
+    haemoglobin: parseFloat(document.getElementById('f_haemoglobin').value),
+    cholesterol: parseFloat(document.getElementById('f_cholesterol').value),
+  };
+
+  try {
+    if (editingId) {
+      await api('PUT', `/api/patients/${editingId}`, payload);
+      showToast('Patient updated successfully', 'success');
+    } else {
+      await api('POST', '/api/patients', payload);
+      showToast('Patient added with AI assessment', 'success');
+    }
+    closeModal('formModal');
+    await loadPatients(document.getElementById('searchInput').value);
+  } catch(e) {
+    showToast(e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btnText.textContent = editingId ? 'Save Changes' : 'Add Patient';
+  }
+}
+
+// ── Validation ─────────────────────────────────────────────────────────
+function validateForm() {
+  let ok = true;
+
+  const name = document.getElementById('f_name').value.trim();
+  setError('f_name', 'e_name', !name);
+  if (!name) ok = false;
+
+  const dob = document.getElementById('f_dob').value;
+  const dobInvalid = !dob || new Date(dob) >= new Date();
+  setError('f_dob', 'e_dob', dobInvalid);
+  if (dobInvalid) ok = false;
+
+  const email = document.getElementById('f_email').value.trim();
+  const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+  setError('f_email', 'e_email', !emailOk);
+  if (!emailOk) ok = false;
+
+  ['glucose','haemoglobin','cholesterol'].forEach(f => {
+    const v = parseFloat(document.getElementById('f_' + f).value);
+    const bad = isNaN(v) || v <= 0;
+    setError('f_' + f, 'e_' + f, bad);
+    if (bad) ok = false;
+  });
+
+  return ok;
+}
+
+function setError(inputId, errorId, hasError) {
+  const input = document.getElementById(inputId);
+  const error = document.getElementById(errorId);
+  const group = input.closest('.form-group');
+  group.classList.toggle('has-error', hasError);
+}
+
+// ── Modal helpers ──────────────────────────────────────────────────────
+function openModal(id) {
+  document.getElementById(id).classList.add('active');
+  document.body.style.overflow = 'hidden';
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove('active');
+  document.body.style.overflow = '';
+}
+function closeModalOnOverlay(e, id) {
+  if (e.target.id === id) closeModal(id);
+}
+
+function clearForm() {
+  ['f_name','f_dob','f_email','f_glucose','f_haemoglobin','f_cholesterol'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  ['f_name','f_dob','f_email','f_glucose','f_haemoglobin','f_cholesterol'].forEach(id => {
+    document.getElementById(id).closest('.form-group').classList.remove('has-error');
+  });
+}
+
+// ── Toast ──────────────────────────────────────────────────────────────
+function showToast(message, type = 'info') {
+  const icons = { success: '✅', error: '❌', info: 'ℹ️' };
+  const container = document.getElementById('toastContainer');
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  toast.innerHTML = `<span class="toast-icon">${icons[type]}</span><span>${message}</span>`;
+  container.appendChild(toast);
+  setTimeout(() => toast.classList.add('show'), 10);
+  setTimeout(() => { toast.classList.remove('show'); setTimeout(() => toast.remove(), 300); }, 3500);
+}
+
+// ── Utils ──────────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function calcAge(dob) {
+  const d = new Date(dob);
+  const today = new Date();
+  let age = today.getFullYear() - d.getFullYear();
+  const m = today.getMonth() - d.getMonth();
+  if (m < 0 || (m === 0 && today.getDate() < d.getDate())) age--;
+  return age;
+}
+
+// ── Init ───────────────────────────────────────────────────────────────
+loadPatients();
+</script>
+</body>
+</html>
